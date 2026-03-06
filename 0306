@@ -1,0 +1,229 @@
+import tkinter as tk
+import random
+import time
+
+# Word lists
+word_list_easy = [
+    "apple",
+    "banana",
+    "cherry",
+    "keyboard",
+    "window",
+    "book",
+    "tree",
+    "milk",
+    "fish",
+    "cake",
+]
+word_list_medium = [
+    "binary search",
+    "linked list",
+    "cloud storage",
+    "good job",
+    "stay strong",
+    "keep going",
+    "think big",
+    "move forward",
+    "stay focused",
+    "work hard",
+    "dream big",
+    "stay positive",
+    "try again",
+]
+word_list_hard = [
+    "Practice makes perfect",
+    "Accuracy is more important than speed",
+    "Time flies so fast",
+    "Better late than never",
+    "Keep it simple",
+    "Never give up",
+    "Stay focused and calm",
+    "Actions speak louder",
+    "Learn something new today",
+    "Think before you act",
+]
+
+# Global variables
+current_round = 0
+rounds = 0
+score = 0
+time_left = 0
+time_limit = 10
+correct_word = ""
+timer_running = False
+word_list = []
+start_time = 0
+total_chars = 0
+game_start_time = 0  # 遊戲一開始時間，用來算WPM
+
+
+# Functions
+def set_difficulty(diff):
+    global word_list, time_limit
+    if diff == "easy":
+        word_list = word_list_easy
+        time_limit = 10
+    elif diff == "medium":
+        word_list = word_list_medium
+        time_limit = 10
+    else:
+        word_list = word_list_hard
+        time_limit = 15
+    start_button.config(state="normal")
+
+
+def start_game():
+    global current_round, rounds, score, game_start_time, total_chars
+    try:
+        rounds = int(round_entry.get())
+    except:
+        feedback_label.config(text="請輸入有效的回合數", fg="red")
+        return
+
+    current_round = 0
+    score = 0
+    total_chars = 0  # 重置字數
+    feedback_label.config(text="")
+    game_start_time = time.time()  # 遊戲一開始
+    next_round()
+
+
+def next_round():
+    global current_round, correct_word, time_left, timer_running, start_time
+    if current_round >= rounds:
+        show_result()
+        return
+    current_round += 1
+    correct_word = random.choice(word_list)
+    word_label.config(text=correct_word, fg="white")  # 題目初始白色
+    input_box.delete(0, tk.END)
+    start_time = time.time()
+    time_left = float(time_limit)
+    timer_running = True
+    update_timer()
+
+
+def update_timer():
+    global time_left, timer_running
+    if not timer_running:
+        return
+    if time_left <= 0:
+        timer_running = False
+        feedback_label.config(text=f"時間到！正確答案: {correct_word}", fg="orange")
+        root.after(1000, next_round)
+        return
+    time_left -= 0.1
+    timer_label.config(text=f"Time: {time_left:.1f}s")
+    root.after(100, update_timer)
+
+
+def check_typing(event):
+    typed = input_box.get()
+    # 題目文字逐字變色
+    if correct_word.startswith(typed):
+        word_label.config(fg="lightgreen")
+    else:
+        word_label.config(fg="red")
+    # 打完自動下一題
+    if typed == correct_word:
+        check_answer(None)
+
+
+def check_answer(event):
+    global timer_running, score, total_chars
+    if not timer_running:
+        return
+    typed = input_box.get()
+    timer_running = False
+    # 累計字數
+    total_chars += len(correct_word)
+    if typed == correct_word:
+        score += 1
+        feedback_label.config(text="正確！", fg="lightgreen")
+    else:
+        feedback_label.config(text=f"錯誤！正確答案: {correct_word}", fg="red")
+    root.after(800, next_round)
+
+
+def show_result():
+    total_elapsed = time.time() - game_start_time
+    if total_elapsed <= 0:
+        total_elapsed = 1
+    wpm = int((total_chars / 5) / (total_elapsed / 60))  # 計算WPM
+
+    word_label.config(text="Game Over", fg="white")
+    timer_label.config(text="Time: 0s")
+    input_box.delete(0, tk.END)
+    input_box.config(state="disabled")
+    feedback_label.config(
+        text=f"Final Score: {score}/{rounds} ({int(score / rounds * 100)}%)\nWPM: {wpm}",
+        fg="lightgreen",
+        justify="center",
+        anchor="center",
+    )
+
+
+# UI Setup
+root = tk.Tk()
+root.title("Speed Typing Challenge")
+root.geometry("800x500")
+root.configure(bg="#1E2A38")
+
+tk.Label(
+    root,
+    text="Speed Typing Challenge",
+    font=("Arial", 20, "bold"),
+    fg="white",
+    bg="#1E2A38",
+).pack(pady=10)
+
+# Difficulty buttons
+diff_frame = tk.Frame(root, bg="#1E2A38")
+diff_frame.pack(pady=5)
+tk.Label(diff_frame, text="Difficulty:", fg="white", bg="#1E2A38").pack(
+    side="left", padx=5
+)
+tk.Button(
+    diff_frame, text="Easy", width=8, command=lambda: set_difficulty("easy")
+).pack(side="left", padx=5)
+tk.Button(
+    diff_frame, text="Medium", width=8, command=lambda: set_difficulty("medium")
+).pack(side="left", padx=5)
+tk.Button(
+    diff_frame, text="Hard", width=8, command=lambda: set_difficulty("hard")
+).pack(side="left", padx=5)
+
+# Rounds input
+round_frame = tk.Frame(root, bg="#1E2A38")
+round_frame.pack(pady=5)
+tk.Label(round_frame, text="Rounds:", fg="white", bg="#1E2A38").pack(
+    side="left", padx=5
+)
+round_entry = tk.Entry(round_frame, width=5)
+round_entry.pack(side="left")
+start_button = tk.Button(root, text="Start Game", state="disabled", command=start_game)
+start_button.pack(pady=10)
+
+# Word display
+word_label = tk.Label(
+    root, text="", font=("Arial", 26, "bold"), fg="lightgreen", bg="#1E2A38"
+)
+word_label.pack(pady=20)
+
+# Timer
+timer_label = tk.Label(
+    root, text="Time: 0.0s", font=("Arial", 14), fg="white", bg="#1E2A38"
+)
+timer_label.pack()
+
+# Input entry
+input_box = tk.Entry(root, font=("Arial", 16))
+input_box.pack(pady=10)
+input_box.bind("<Return>", check_answer)
+input_box.bind("<KeyRelease>", check_typing)
+
+# Feedback
+feedback_label = tk.Label(root, text="", font=("Arial", 14), fg="white", bg="#1E2A38")
+feedback_label.pack()
+
+root.mainloop()
